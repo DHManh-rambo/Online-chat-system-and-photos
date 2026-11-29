@@ -16,3 +16,55 @@ dialog::backdrop {
     max-height: 90vh;
     overflow-y: auto;
 }
+
+.avatar-preview {
+    width: 72px;
+    height: 72px;
+    border-radius: 50%;
+    overflow: hidden;
+    background: #dbeafe;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    flex: 0 0 auto;
+}
+
+.avatar-preview img,
+#detailAvatar img {
+    width: 72px;
+    height: 72px;
+    border-radius: 50%;
+    object-fit: cover;
+}
+
+.avatar-letter {
+    color: #1d4ed8;
+    font-size: 30px;
+    font-weight: 700;
+}
+
+.avatar-upload {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    margin-top: 6px;
+}
+
+.file-btn {
+    display: inline-block;
+    padding: 6px 12px;
+    background: #e5e7eb;
+    border-radius: 6px;
+    cursor: pointer;
+    font-size: 14px;
+    user-select: none;
+}
+
+.file-btn:hover {
+    background: #d1d5db;
+}
+
+.file-btn.sm {
+    padding: 4px 10px;
+    font-size: 13px;
+}

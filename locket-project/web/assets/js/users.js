@@ -23,6 +23,15 @@ const yesNo = (value) =>
 const formatDateTime = (iso) =>
     iso ? new Date(iso).toLocaleString("vi-VN") : "—";
 
+function renderAvatarInto(el, user) {
+    if (user?.avatarUrl) {
+        el.innerHTML = `<img src="${esc(user.avatarUrl)}" alt="avatar" />`;
+        return;
+    }
+    const initial = ((user?.fullName || "").trim().split(/\s+/).pop() || "?")[0].toUpperCase();
+    el.innerHTML = `<div class="avatar-letter">${esc(initial)}</div>`;
+}
+
 // Nút hành động theo trạng thái:
 //   active  -> Khóa
 //   locked  -> Mở khóa
@@ -117,6 +126,10 @@ function openEditDialog(user) {
 
     $("dlgTitle").textContent = user ? "Sửa tài khoản" : "Thêm tài khoản";
     $("createOnly").hidden = !!user;
+    $("editOnly").hidden = !user;
+
+    if (user) renderAvatarInto($("editAvatarPreview"), user);
+    else $("editAvatarPreview").innerHTML = "";
 
     $("fName").value = user?.fullName ?? "";
     $("fEmail").value = user?.email ?? "";
@@ -127,6 +140,7 @@ function openEditDialog(user) {
     $("fDob").value = user?.dateOfBirth ?? "";
     $("fPass").value = "";
     $("fMsg").textContent = "";
+    $("fMsg").style.color = "";
 
     $("dlg").showModal();
 }
@@ -188,12 +202,7 @@ async function openDetailDialog(uid) {
 }
 
 function renderDetail(user) {
-    // Avatar: có ảnh thì hiện ảnh, chưa có thì hiện chữ cái đầu của tên
-    const initial = ((user.fullName || "").trim().split(/\s+/).pop() || "?")[0].toUpperCase();
-
-    $("detailAvatar").innerHTML = user.avatarUrl
-        ? `<img src="${esc(user.avatarUrl)}" alt="avatar" width="72" height="72" style="border-radius:50%;object-fit:cover">`
-        : `<div style="width:72px;height:72px;border-radius:50%;background:#dbeafe;color:#1d4ed8;display:flex;align-items:center;justify-content:center;font-size:30px;font-weight:700">${esc(initial)}</div>`;
+    renderAvatarInto($("detailAvatar"), user);
 
     const rows = [
         ["UID", user.uid],
@@ -214,6 +223,69 @@ function renderDetail(user) {
         .map(([label, value]) => `<dt>${label}</dt><dd>${esc(value)}</dd>`)
         .join("");
 }
+
+async function uploadAvatar(uid, file, previewEl, msgEl) {
+    const allowedTypes = ["image/jpeg", "image/png", "image/webp", "image/gif"];
+    if (!allowedTypes.includes(file.type)) {
+        msgEl.style.color = "#dc2626";
+        msgEl.textContent = "Vui lòng chọn ảnh JPG, PNG, WEBP hoặc GIF";
+        return null;
+    }
+    if (file.size > 5 * 1024 * 1024) {
+        msgEl.style.color = "#dc2626";
+        msgEl.textContent = "Ảnh không được vượt quá 5MB";
+        return null;
+    }
+
+    if (previewEl) {
+        const blobUrl = URL.createObjectURL(file);
+        previewEl.innerHTML = `<img src="${blobUrl}" alt="preview" />`;
+        previewEl.querySelector("img").addEventListener("load", () => URL.revokeObjectURL(blobUrl), { once: true });
+    }
+
+    const formData = new FormData();
+    formData.append("avatar", file);
+
+    try {
+        msgEl.style.color = "#16a34a";
+        msgEl.textContent = "Đang tải ảnh lên...";
+        const { data } = await api(`/users/${encodeURIComponent(uid)}/avatar`, {
+            method: "POST",
+            body: formData,
+        });
+        msgEl.textContent = "Đã cập nhật ảnh đại diện";
+        return data;
+    } catch (err) {
+        msgEl.style.color = "#dc2626";
+        msgEl.textContent = err.message;
+        return null;
+    }
+}
+
+$("fAvatar").onchange = async (event) => {
+    const file = event.target.files[0];
+    event.target.value = "";
+    if (!file || !editingUid) return;
+
+    $("fMsg").textContent = "";
+    $("fMsg").style.color = "";
+    const updated = await uploadAvatar(editingUid, file, $("editAvatarPreview"), $("fMsg"));
+    if (updated) loadList();
+};
+
+$("detailAvatarFile").onchange = async (event) => {
+    const file = event.target.files[0];
+    event.target.value = "";
+    if (!file || !viewingUser) return;
+
+    $("detailMsg").textContent = "";
+    $("detailMsg").style.color = "";
+    const updated = await uploadAvatar(viewingUser.uid, file, $("detailAvatar"), $("detailMsg"));
+    if (updated) {
+        viewingUser = updated;
+        renderDetail(updated);
+    }
+};
 
 // Chạy 1 hành động trong dialog chi tiết, hiện thông báo xanh/đỏ,
 // sau đó tải lại dữ liệu user để cập nhật hiển thị
@@ -317,7 +389,6 @@ async function handleDelete(button, uid) {
     await api(`/users/${uid}`, { method: "DELETE" });
     loadList();
 }
-
 // ================================================================
 // SỰ KIỆN TOOLBAR / PHÂN TRANG / ĐĂNG XUẤT
 // ================================================================

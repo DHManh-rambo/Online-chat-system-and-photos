@@ -2,14 +2,20 @@ import { getToken } from "../auth/auth.js";
 import { API_BASE } from "./firebase_config.js";
 
 export async function api(path, { method = "GET", body } = {}) {
-    const res = await fetch(API_BASE + path, {
-        method,
-        headers: {
-            "Content-Type": "application/json",
-            Authorization: `Bearer ${await getToken()}`,
-        },
-        body: body ? JSON.stringify(body) : undefined,
-    });
+    const headers = {
+        Authorization: `Bearer ${await getToken()}`,
+    };
+
+    let payload;
+    if (body instanceof FormData) {
+        // Let the browser set the multipart boundary.
+        payload = body;
+    } else if (body !== undefined && body !== null) {
+        headers["Content-Type"] = "application/json";
+        payload = JSON.stringify(body);
+    }
+
+    const res = await fetch(API_BASE + path, { method, headers, body: payload });
     const json = await res.json().catch(() => ({}));
     if (!res.ok) throw new Error(json.message || `Lỗi ${res.status}`);
     return json;

@@ -74,6 +74,18 @@
             <label>Số điện thoại</label><input id="fPhone" placeholder="0912345678" />
             <label>Ngày sinh</label><input id="fDob" type="date" />
 
+            <div id="editOnly" hidden>
+                <label>Ảnh đại diện</label>
+                <div class="avatar-upload">
+                    <div id="editAvatarPreview" class="avatar-preview"></div>
+                    <label class="file-btn">
+                        Chọn ảnh
+                        <input type="file" id="fAvatar" accept="image/jpeg,image/png,image/webp,image/gif" hidden />
+                    </label>
+                </div>
+                <p class="hint">Tối đa 5MB · JPG, PNG, WEBP</p>
+            </div>
+
             <div id="createOnly">
                 <label>Mật khẩu (tối thiểu 6 ký tự)</label>
                 <input id="fPass" type="password" minlength="6" />
@@ -96,6 +108,12 @@
     <dialog id="detailDlg">
         <h3>Chi tiết tài khoản</h3>
         <div id="detailAvatar" style="margin-bottom:12px"></div>
+        <div style="margin-bottom:12px">
+            <label class="file-btn sm">
+                Đổi ảnh đại diện
+                <input type="file" id="detailAvatarFile" accept="image/jpeg,image/png,image/webp,image/gif" hidden />
+            </label>
+        </div>
         <dl class="detail" id="detailInfo"></dl>
         <p class="msg" id="detailMsg"></p>
         <div class="row">

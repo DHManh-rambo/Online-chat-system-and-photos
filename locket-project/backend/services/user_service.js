@@ -2,6 +2,8 @@ const { FieldValue } = require('firebase-admin/firestore');
 const { auth, db } = require('../config/fire_base');
 const { AppError } = require('../utils/app_error');
 
+const cloudinary = require('../config/cloudinary');
+
 // Trả về Firestore collection 'users'
 function usersCollection() {
     return db.collection('users');
@@ -282,7 +284,57 @@ async function setPassword(uid, newPassword) {
     await auth.updateUser(uid, { password: newPassword });
     await auth.revokeRefreshTokens(uid); // đăng xuất các phiên cũ
 }
+// ---------- Ảnh đại diện ----------
 
+async function uploadAvatar(uid, file) {
+    // Đảm bảo user tồn tại bên Auth
+    await auth.getUser(uid);
+
+    // Upload lên Cloudinary, ghi đè ảnh cũ nhờ public_id cố định theo uid
+    let result;
+    try {
+        result = await new Promise((resolve, reject) => {
+            const stream = cloudinary.uploader.upload_stream(
+                {
+                    folder: 'locket/avatars',
+                    public_id: uid,
+                    overwrite: true,
+                    invalidate: true,
+                    resource_type: 'image',
+                    transformation: [
+                        { width: 400, height: 400, crop: 'fill', gravity: 'face' },
+                        { quality: 'auto', fetch_format: 'auto' },
+                    ],
+                },
+                (err, response) => (err ? reject(err) : resolve(response))
+            );
+            stream.end(file.buffer);
+        });
+    } catch (err) {
+        const providerMessage = err.message || 'Cloudinary upload failed';
+        console.error('[Cloudinary avatar upload failed]', {
+            message: providerMessage,
+            httpCode: err.http_code,
+        });
+        throw new AppError(
+            `Cloudinary không nhận ảnh: ${providerMessage}`,
+            502,
+            'cloudinary_upload_failed'
+        );
+    }
+
+    await usersCollection()
+        .doc(uid)
+        .set(
+            {
+                avatarUrl: result.secure_url,
+                updatedAt: FieldValue.serverTimestamp(),
+            },
+            { merge: true }
+        );
+
+    return getUser(uid);
+}
 module.exports = {
     listUsers,
     getUser,
@@ -292,4 +344,5 @@ module.exports = {
     deleteUser,
     sendResetEmail,
     setPassword,
+    uploadAvatar,
 };

@@ -8,6 +8,7 @@ import '../home/home_screen.dart';
 import 'login_screen.dart';
 import 'set_password_screen.dart';
 import 'verify_email_screen.dart';
+import '../../repositories/post/post_repository.dart';
 
 /// Điều hướng theo trạng thái:
 /// chưa đăng nhập -> Login
@@ -18,7 +19,13 @@ import 'verify_email_screen.dart';
 class AuthGate extends StatelessWidget {
   final AuthRepository repository;
 
-  const AuthGate({super.key, required this.repository});
+  final PostRepository postRepository;
+
+  const AuthGate({
+    super.key,
+    required this.repository,
+    required this.postRepository,
+  });
 
   @override
   Widget build(BuildContext context) {
@@ -38,6 +45,7 @@ class AuthGate extends StatelessWidget {
           key: ValueKey(firebaseUser.uid),
           uid: firebaseUser.uid,
           repository: repository,
+          postRepository: postRepository,
         );
       },
     );
@@ -47,8 +55,14 @@ class AuthGate extends StatelessWidget {
 class _UserGate extends StatefulWidget {
   final String uid;
   final AuthRepository repository;
+  final PostRepository postRepository;
 
-  const _UserGate({super.key, required this.uid, required this.repository});
+  const _UserGate({
+    super.key,
+    required this.uid,
+    required this.repository,
+    required this.postRepository,
+  });
 
   @override
   State<_UserGate> createState() => _UserGateState();
@@ -105,7 +119,11 @@ class _UserGateState extends State<_UserGate> {
           case UserStatus.active:
             return user.isAdmin
                 ? AdminView(user: user, repository: repository)
-                : HomeView(user: user, repository: repository);
+                : HomeView(
+                    user: user,
+                    repository: repository,
+                    postRepository: widget.postRepository,
+                  );
         }
       },
     );

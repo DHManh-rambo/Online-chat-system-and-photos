@@ -1,50 +1,119 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 
+import '../../core/theme/app_colors.dart';
+import '../../core/widgets/liquid_glass_nav_bar.dart';
+import '../../core/widgets/placeholder_tab.dart';
 import '../../models/user_model.dart';
 import '../../repositories/auth/auth_repository.dart';
+import '../../repositories/post/post_repository.dart';
+import '../post/camera_screen.dart';
+import '../profile/profile_screen.dart';
+import 'home_feed_screen.dart';
 
-class HomeView extends StatelessWidget {
+/// Khung chính sau đăng nhập: 5 tab + menu Liquid Glass.
+/// Giữ tên HomeView để AuthGate không phải sửa.
+class HomeView extends StatefulWidget {
   final UserModel user;
   final AuthRepository repository;
+  final PostRepository postRepository;
 
-  const HomeView({super.key, required this.user, required this.repository});
+  const HomeView({
+    super.key,
+    required this.user,
+    required this.repository,
+    required this.postRepository,
+  });
+
+  @override
+  State<HomeView> createState() => _HomeViewState();
+}
+
+class _HomeViewState extends State<HomeView> {
+  static const _items = [
+    NavItem(
+      icon: Icons.home_outlined,
+      activeIcon: Icons.home_rounded,
+      label: 'Home',
+    ),
+    NavItem(
+      icon: Icons.photo_camera_outlined,
+      activeIcon: Icons.photo_camera_rounded,
+      label: 'Camera',
+    ),
+    NavItem(
+      icon: Icons.chat_bubble_outline_rounded,
+      activeIcon: Icons.chat_bubble_rounded,
+      label: 'Chat',
+    ),
+    NavItem(
+      icon: Icons.people_outline_rounded,
+      activeIcon: Icons.people_rounded,
+      label: 'Friends',
+    ),
+    NavItem(
+      icon: Icons.person_outline_rounded,
+      activeIcon: Icons.person_rounded,
+      label: 'Profile',
+    ),
+  ];
+
+  int _index = 0;
+  final _refresh = ValueNotifier<int>(0);
+
+  @override
+  void dispose() {
+    _refresh.dispose();
+    super.dispose();
+  }
+
+  void _onPosted() {
+    setState(() => _index = 0);
+    _refresh.value++; // báo feed tải lại
+  }
 
   @override
   Widget build(BuildContext context) {
-    final avatarUrl = user.avatarUrl;
-
-    return Scaffold(
-      appBar: AppBar(
-        title: const Text('Locket'),
-        actions: [
-          IconButton(
-            onPressed: () => repository.logout(),
-            icon: const Icon(Icons.logout),
-          ),
-        ],
-      ),
-      body: Center(
-        child: Column(
-          mainAxisAlignment: MainAxisAlignment.center,
+    return AnnotatedRegion<SystemUiOverlayStyle>(
+      value: SystemUiOverlayStyle.dark,
+      child: Scaffold(
+        backgroundColor: AppColors.pearlWhite,
+        body: Stack(
           children: [
-            // Avatar: chưa có upload, hiện chữ cái đầu. Sau này chỉ cần
-            // gán avatarUrl là tự hiện ảnh.
-            CircleAvatar(
-              radius: 48,
-              backgroundImage: avatarUrl != null
-                  ? NetworkImage(avatarUrl)
-                  : null,
-              child: avatarUrl == null
-                  ? Text(user.initials, style: const TextStyle(fontSize: 36))
-                  : null,
+            IndexedStack(
+              index: _index,
+              children: [
+                HomeFeedScreen(
+                  user: widget.user,
+                  postRepository: widget.postRepository,
+                  refreshTrigger: _refresh,
+                  onOpenCamera: () => setState(() => _index = 1),
+                ),
+                CameraScreen(
+                  postRepository: widget.postRepository,
+                  onPosted: _onPosted,
+                ),
+                const PlaceholderTab(
+                  icon: Icons.chat_bubble_outline_rounded,
+                  title: 'Chat',
+                ),
+                const PlaceholderTab(
+                  icon: Icons.people_outline_rounded,
+                  title: 'Bạn bè',
+                ),
+                ProfileScreen(user: widget.user, repository: widget.repository),
+              ],
             ),
-            const SizedBox(height: 20),
-            const Text('Xin chào!', style: TextStyle(fontSize: 24)),
-            Text('Tên: ${user.fullName}'),
-            Text('Email: ${user.email}'),
-            if (user.phone != null) Text('SĐT: ${user.phone}'),
-            if (user.dateOfBirthText != null)
-              Text('Ngày sinh: ${user.dateOfBirthText}'),
+            Positioned(
+              left: 0,
+              right: 0,
+              bottom: 0,
+              child: LiquidGlassNavBar(
+                items: _items,
+                currentIndex: _index,
+                onTap: (i) => setState(() => _index = i),
+              ),
+            ),
           ],
         ),
       ),

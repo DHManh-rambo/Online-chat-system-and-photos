@@ -8,7 +8,7 @@ const userRoutes = require('./routes/user_routes.js');
 const dashboardRoutes = require('./routes/dashboard_routes.js');
 const { notFound, errorHandler } = require('./utils/app_error.js');
 const postRoutes = require('./routes/post_routes.js');
-const profileRoutes = require('./routes/profile_routes.js');
+const uploadRoutes = require('./routes/upload_routes.js');
 
 const app = express();
 
@@ -35,7 +35,7 @@ app.get('/', (req, res) => {
 app.use('/api', authRoutes);
 app.use('/api/users', userRoutes);
 app.use('/api/posts', postRoutes);
-app.use('/api/profiles', profileRoutes);
+app.use('/api/uploads', uploadRoutes);
 app.use('/api/dashboard', dashboardRoutes);
 
 // 2. notFound và errorHandler LUÔN đặt cuối cùng

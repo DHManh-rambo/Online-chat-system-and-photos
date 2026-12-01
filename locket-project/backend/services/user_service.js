@@ -9,6 +9,11 @@ function usersCollection() {
     return db.collection('users');
 }
 
+// Thông tin công khai (tên + avatar) để app khác đọc được mà không lộ email/SĐT/ngày sinh
+function publicProfilesCollection() {
+    return db.collection('public_profiles');
+}
+
 const vnDateFormatter = new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Ho_Chi_Minh' });
 
 // Chuyển Firestore Timestamp (hoặc Date) về JS Date, trả về null nếu không có
@@ -55,6 +60,29 @@ function toDto(uid, data = {}, authUser = null) {
         authDisabled: authUser ? authUser.disabled : null,
         isAdminClaim: authUser ? authUser.customClaims?.admin === true : null,
     };
+}
+
+// ---------- Hồ sơ công khai ----------
+
+// Đồng bộ users/{uid} -> public_profiles/{uid}.
+// Bỏ qua tài khoản pending (chưa kích hoạt thì chưa công khai).
+// Trả về true nếu đã ghi.
+async function syncPublicProfile(uid) {
+    const doc = await usersCollection().doc(uid).get();
+    if (!doc.exists) return false;
+
+    const data = doc.data();
+    if (normalizeStatus(data.status) === 'pending') return false;
+
+    await publicProfilesCollection()
+        .doc(uid)
+        .set({
+            uid,
+            fullName: data.fullName ?? data.displayName ?? '',
+            avatarUrl: data.avatarUrl ?? data.photoURL ?? null,
+            updatedAt: FieldValue.serverTimestamp(),
+        });
+    return true;
 }
 
 // ---------- Xem ----------
@@ -120,7 +148,9 @@ async function createUser({ email, password, fullName, phone, dateOfBirth, role 
             await auth.setCustomUserClaims(authUser.uid, { admin: true });
         }
 
-        await usersCollection().doc(authUser.uid).set({
+        // Ghi users + public_profiles cùng một batch để không bị lệch nhau
+        const batch = db.batch();
+        batch.set(usersCollection().doc(authUser.uid), {
             uid: authUser.uid,
             fullName,
             email,
@@ -133,6 +163,13 @@ async function createUser({ email, password, fullName, phone, dateOfBirth, role 
             createdAt: FieldValue.serverTimestamp(),
             updatedAt: FieldValue.serverTimestamp(),
         });
+        batch.set(publicProfilesCollection().doc(authUser.uid), {
+            uid: authUser.uid,
+            fullName,
+            avatarUrl: null,
+            updatedAt: FieldValue.serverTimestamp(),
+        });
+        await batch.commit();
     } catch (err) {
         // Ghi Firestore lỗi thì xóa user vừa tạo để dữ liệu không bị lệch
         await auth.deleteUser(authUser.uid).catch(() => { });
@@ -175,6 +212,11 @@ async function updateUser(uid, data) {
     await usersCollection()
         .doc(uid)
         .set({ ...data, updatedAt: FieldValue.serverTimestamp() }, { merge: true });
+
+    // Đổi tên thì cập nhật luôn hồ sơ công khai
+    if (data.fullName !== undefined) {
+        await syncPublicProfile(uid);
+    }
 
     return getUser(uid);
 }
@@ -224,6 +266,12 @@ async function setStatus(uid, status, actorUid) {
             },
             { merge: true }
         );
+
+    // Admin kích hoạt tay: tạo hồ sơ công khai (user tự kích hoạt thì app Dart tự tạo).
+    // Khóa tài khoản thì giữ nguyên hồ sơ để bài cũ vẫn hiện đúng tên.
+    if (nextStatus === 'active') {
+        await syncPublicProfile(uid);
+    }
 
     return getUser(uid);
 }
@@ -333,6 +381,9 @@ async function uploadAvatar(uid, file) {
             { merge: true }
         );
 
+    // Đổi avatar thì cập nhật luôn hồ sơ công khai
+    await syncPublicProfile(uid);
+
     return getUser(uid);
 }
 module.exports = {
@@ -345,4 +396,5 @@ module.exports = {
     sendResetEmail,
     setPassword,
     uploadAvatar,
+    syncPublicProfile,
 };

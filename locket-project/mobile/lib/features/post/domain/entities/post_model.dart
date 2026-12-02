@@ -31,8 +31,7 @@ enum PostVisibility {
   }
 }
 
-/// Bài đăng ảnh. Client chỉ ĐỌC từ Firestore; mọi thao tác ghi
-/// đi qua backend (xem /api/posts), nên không có toMap().
+/// Bài đăng ảnh. Đọc và tạo/sửa caption qua Firestore; xóa qua backend.
 class PostModel {
   final String id;
   final String userId;
@@ -92,6 +91,33 @@ class PostModel {
 
   factory PostModel.fromDoc(DocumentSnapshot<Map<String, dynamic>> doc) {
     return PostModel.fromMap(doc.data() ?? const {}, id: doc.id);
+  }
+
+  /// Dữ liệu ghi lên Firestore khi tạo bài. Khớp đúng `allow create` trong rules.
+  static Map<String, dynamic> buildCreateMap({
+    required String userId,
+    required String imageUrl,
+    required String imagePublicId,
+    required int width,
+    required int height,
+    required String caption,
+    required PostVisibility visibility,
+  }) {
+    return {
+      'userId': userId,
+      'imageUrl': imageUrl,
+      'imagePublicId': imagePublicId,
+      'width': width,
+      'height': height,
+      'caption': caption,
+      'visibility': visibility.value,
+      'viewerIds': <String>[],
+      'commentCount': 0,
+      'reactionCount': 0,
+      'isDeleted': false,
+      'createdAt': FieldValue.serverTimestamp(),
+      'updatedAt': FieldValue.serverTimestamp(),
+    };
   }
 
   PostModel copyWith({

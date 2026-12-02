@@ -1,5 +1,6 @@
-/// Thông tin công khai của một người dùng (backend /api/profiles).
-/// Không có email, SĐT, ngày sinh.
+import 'package:cloud_firestore/cloud_firestore.dart';
+
+/// Thông tin công khai (collection public_profiles). Không có email, SĐT, ngày sinh.
 class PublicProfile {
   final String uid;
   final String fullName;
@@ -23,6 +24,15 @@ class PublicProfile {
       uid: (map['uid'] ?? '') as String,
       fullName: (map['fullName'] ?? '') as String,
       avatarUrl: map['avatarUrl'] as String?,
+    );
+  }
+
+  factory PublicProfile.fromDoc(DocumentSnapshot<Map<String, dynamic>> doc) {
+    final data = doc.data() ?? const <String, dynamic>{};
+    return PublicProfile(
+      uid: doc.id,
+      fullName: (data['fullName'] ?? '') as String,
+      avatarUrl: data['avatarUrl'] as String?,
     );
   }
 }

@@ -4,6 +4,7 @@ import 'package:flutter/services.dart';
 import '../../../../core/theme/app_colors.dart';
 import '../../../../core/widgets/liquid_glass_nav_bar.dart';
 import '../../../../core/widgets/placeholder_tab.dart';
+import '../../../../di/injection_container.dart';
 import '../../../../shared/models/user_model.dart';
 import '../../../auth/domain/repositories/auth_repository.dart';
 import '../../../camera/presentation/screens/camera_screen.dart';
@@ -60,6 +61,7 @@ class _HomeViewState extends State<HomeView> {
 
   int _index = 0;
   final _refresh = ValueNotifier<int>(0);
+  final _profileRepository = InjectionContainer.instance.profileRepository;
 
   @override
   void dispose() {
@@ -86,6 +88,7 @@ class _HomeViewState extends State<HomeView> {
                 HomeFeedScreen(
                   user: widget.user,
                   postRepository: widget.postRepository,
+                  profileRepository: _profileRepository,
                   refreshTrigger: _refresh,
                   onOpenCamera: () => setState(() => _index = 1),
                 ),

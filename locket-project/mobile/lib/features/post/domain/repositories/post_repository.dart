@@ -25,6 +25,4 @@ abstract class PostRepository {
   Future<void> updateCaption(String postId, String caption);
 
   Future<void> deletePost(String postId);
-
-  Future<Map<String, PublicProfile>> fetchProfiles(Iterable<String> uids);
 }

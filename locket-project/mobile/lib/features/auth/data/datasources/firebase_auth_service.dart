@@ -157,11 +157,25 @@ class FirebaseAuthService {
     try {
       // Làm mới token để rules thấy email_verified = true.
       await user.getIdToken(true);
-      await _users.doc(user.uid).update({
+
+      final snap = await _users.doc(user.uid).get();
+      final fullName =
+          (snap.data()?['fullName'] as String?) ?? user.displayName ?? '';
+
+      // Một batch: kích hoạt hồ sơ + tạo hồ sơ công khai cùng lúc.
+      final batch = _firestore.batch();
+      batch.update(_users.doc(user.uid), {
         'status': UserStatus.active.value,
         'emailVerified': true,
         'updatedAt': FieldValue.serverTimestamp(),
       });
+      batch.set(_firestore.collection('public_profiles').doc(user.uid), {
+        'uid': user.uid,
+        'fullName': fullName,
+        'avatarUrl': snap.data()?['avatarUrl'],
+        'updatedAt': FieldValue.serverTimestamp(),
+      });
+      await batch.commit();
     } on FirebaseException {
       throw AuthException('Không thể kích hoạt tài khoản, vui lòng thử lại');
     }

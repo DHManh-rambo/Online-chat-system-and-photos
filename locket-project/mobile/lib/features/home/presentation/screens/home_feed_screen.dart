@@ -5,11 +5,13 @@ import '../../../../shared/models/public_profile.dart';
 import '../../../../shared/models/user_model.dart';
 import '../../../post/domain/entities/post_model.dart';
 import '../../../post/domain/repositories/post_repository.dart';
+import '../../../profile/domain/repositories/profile_repository.dart';
 import '../../../post/presentation/widgets/post_card.dart';
 
 class HomeFeedScreen extends StatefulWidget {
   final UserModel user;
   final PostRepository postRepository;
+  final ProfileRepository profileRepository;
   final Listenable refreshTrigger;
   final VoidCallback onOpenCamera;
 
@@ -17,6 +19,7 @@ class HomeFeedScreen extends StatefulWidget {
     super.key,
     required this.user,
     required this.postRepository,
+    required this.profileRepository,
     required this.refreshTrigger,
     required this.onOpenCamera,
   });
@@ -132,7 +135,7 @@ class _HomeFeedScreenState extends State<HomeFeedScreen> {
         .toSet();
     if (missing.isEmpty) return;
     try {
-      _profiles.addAll(await widget.postRepository.fetchProfiles(missing));
+      _profiles.addAll(await widget.profileRepository.fetchProfiles(missing));
     } catch (_) {
       // Không có profile thì hiển thị "Người dùng", không chặn feed.
     }

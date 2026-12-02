@@ -1,6 +1,5 @@
 import 'dart:io';
 
-import '../../../../shared/models/public_profile.dart';
 import '../../domain/entities/post_model.dart';
 import '../../domain/entities/post_page.dart';
 import '../../domain/repositories/post_repository.dart';
@@ -48,8 +47,4 @@ class PostRepositoryImpl implements PostRepository {
 
   @override
   Future<void> deletePost(String postId) => _service.deletePost(postId);
-
-  @override
-  Future<Map<String, PublicProfile>> fetchProfiles(Iterable<String> uids) =>
-      _service.fetchProfiles(uids);
 }

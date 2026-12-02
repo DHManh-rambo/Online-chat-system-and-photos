@@ -1,5 +1,6 @@
 import 'dart:io';
 
+import '../../domain/entities/comment_model.dart';
 import '../../domain/entities/post_model.dart';
 import '../../domain/entities/post_page.dart';
 import '../../domain/repositories/post_repository.dart';
@@ -47,4 +48,16 @@ class PostRepositoryImpl implements PostRepository {
 
   @override
   Future<void> deletePost(String postId) => _service.deletePost(postId);
+
+  @override
+  Future<void> toggleReaction(String postId, ReactionType? newReaction) =>
+      _service.toggleReaction(postId, newReaction);
+
+  @override
+  Stream<List<CommentModel>> streamComments(String postId) =>
+      _service.streamComments(postId);
+
+  @override
+  Future<void> addComment(String postId, String content) =>
+      _service.addComment(postId, content);
 }

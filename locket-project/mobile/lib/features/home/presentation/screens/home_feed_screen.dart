@@ -1,3 +1,5 @@
+import 'dart:math';
+
 import 'package:flutter/material.dart';
 
 import '../../../../core/theme/app_colors.dart';
@@ -7,6 +9,7 @@ import '../../../post/domain/entities/post_model.dart';
 import '../../../post/domain/repositories/post_repository.dart';
 import '../../../profile/domain/repositories/profile_repository.dart';
 import '../../../post/presentation/widgets/post_card.dart';
+import '../../../post/presentation/screens/comment_screen.dart';
 
 class HomeFeedScreen extends StatefulWidget {
   final UserModel user;
@@ -79,7 +82,6 @@ class _HomeFeedScreenState extends State<HomeFeedScreen> {
       );
 
       // Feed chỉ có bài của NGƯỜI KHÁC, nên trang đầu gộp thêm bài của mình
-      // để bạn thấy ngay ảnh vừa đăng.
       var mine = <PostModel>[];
       if (isFirstPage) {
         try {
@@ -89,7 +91,7 @@ class _HomeFeedScreenState extends State<HomeFeedScreen> {
             limit: 10,
           )).posts;
         } catch (_) {
-          // Thiếu index/quyền thì bỏ qua, feed vẫn hiển thị bình thường.
+          // Thiếu index/quyền thì bỏ qua
         }
       }
 
@@ -136,9 +138,7 @@ class _HomeFeedScreenState extends State<HomeFeedScreen> {
     if (missing.isEmpty) return;
     try {
       _profiles.addAll(await widget.profileRepository.fetchProfiles(missing));
-    } catch (_) {
-      // Không có profile thì hiển thị "Người dùng", không chặn feed.
-    }
+    } catch (_) {}
   }
 
   String _errorText(Object e) {
@@ -276,11 +276,73 @@ class _HomeFeedScreenState extends State<HomeFeedScreen> {
               post: post,
               name: _nameOf(post),
               avatarUrl: _avatarOf(post),
+              onReact: (reaction) => _onReact(post, reaction),
+              onComment: () {
+                Navigator.push(
+                  context,
+                  MaterialPageRoute(
+                    builder: (_) => CommentScreen(
+                      post: post,
+                      repository: widget.postRepository,
+                      currentUserName:
+                          widget.user.fullName, // Đã sửa thành tên thật
+                    ),
+                  ),
+                ).then((_) {
+                  // Khi quay lại từ màn hình comment, có thể bạn muốn load lại
+                  // commentCount (nếu cần). Tạm thời để trống.
+                });
+              },
             );
           },
         ),
       ),
     ];
+  }
+
+  Future<void> _onReact(PostModel post, ReactionType tapped) async {
+    final index = _posts.indexWhere((p) => p.id == post.id);
+    if (index < 0) return;
+
+    final oldPost = _posts[index];
+    final old = oldPost.myReaction;
+    final newReaction = old == tapped ? null : tapped;
+
+    var newCount = oldPost.reactionCount;
+    if (old == null && newReaction != null) newCount++;
+    if (old != null && newReaction == null) {
+      newCount = max(0, newCount - 1);
+    }
+
+    final counts = Map<String, int>.from(oldPost.reactionCounts);
+    if (old != null) {
+      final n = (counts[old.name] ?? 0) - 1;
+      if (n <= 0) {
+        counts.remove(old.name);
+      } else {
+        counts[old.name] = n;
+      }
+    }
+    if (newReaction != null) {
+      counts[newReaction.name] = (counts[newReaction.name] ?? 0) + 1;
+    }
+
+    setState(
+      () => _posts[index] = oldPost.copyWith(
+        myReaction: newReaction,
+        clearMyReaction: newReaction == null,
+        reactionCount: newCount,
+        reactionCounts: counts,
+      ),
+    );
+    try {
+      await widget.postRepository.toggleReaction(post.id, newReaction);
+    } catch (e) {
+      if (!mounted) return;
+      setState(() => _posts[index] = oldPost);
+      ScaffoldMessenger.of(context)
+          .showSnackBar(SnackBar(content: Text(_errorText(e))));
+    }
   }
 
   Widget _emptyState() {

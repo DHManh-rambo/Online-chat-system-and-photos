@@ -9,12 +9,16 @@ class PostCard extends StatelessWidget {
     super.key,
     required this.post,
     required this.name,
+    required this.onReact,
+    required this.onComment, // Thêm callback cho nút Comment
     this.avatarUrl,
   });
 
   final PostModel post;
   final String name;
   final String? avatarUrl;
+  final ValueChanged<ReactionType> onReact;
+  final VoidCallback onComment; // Thêm biến này
 
   @override
   Widget build(BuildContext context) {
@@ -32,7 +36,7 @@ class PostCard extends StatelessWidget {
           const SizedBox(height: 12),
           _image(),
           const SizedBox(height: 10),
-          _actions(),
+          _actions(context),
           if (post.caption.trim().isNotEmpty) ...[
             const SizedBox(height: 6),
             Padding(
@@ -119,24 +123,94 @@ class PostCard extends StatelessWidget {
     );
   }
 
-  Widget _actions() {
+  Widget _actions(BuildContext context) {
     return Padding(
       padding: const EdgeInsets.symmetric(horizontal: 4),
       child: Row(
         children: [
-          _Action(
-            icon: Icons.favorite_border_rounded,
-            count: post.reactionCount,
+          GestureDetector(
+            onTap: () => onReact(post.myReaction ?? ReactionType.like),
+            onLongPress: () => _showReactionPicker(context),
+            child: Row(
+              children: [
+                if (post.myReaction != null)
+                  Text(
+                    post.myReaction!.emoji,
+                    style: const TextStyle(fontSize: 22),
+                  )
+                else
+                  const Icon(
+                    Icons.favorite_border_rounded,
+                    size: 22,
+                    color: AppColors.softGray,
+                  ),
+
+                if (post.reactionCount > 0) ...[
+                  const SizedBox(width: 4),
+                  Text(
+                    '${post.reactionCount}',
+                    style: const TextStyle(
+                      fontSize: 13,
+                      color: AppColors.softGray,
+                    ),
+                  ),
+                ],
+              ],
+            ),
           ),
           const SizedBox(width: 20),
-          _Action(icon: Icons.mode_comment_outlined, count: post.commentCount),
+          GestureDetector(
+            onTap: onComment,
+            child: _Action(
+              icon: Icons.mode_comment_outlined,
+              count: post.commentCount,
+            ),
+          ),
           const Spacer(),
+          if (post.topReactions.isNotEmpty) ...[
+            _ReactionStack(types: post.topReactions),
+            const SizedBox(width: 12),
+          ],
           const Icon(
             Icons.ios_share_rounded,
             size: 22,
             color: AppColors.softGray,
           ),
         ],
+      ),
+    );
+  }
+
+  void _showReactionPicker(BuildContext context) {
+    showModalBottomSheet<void>(
+      context: context,
+      backgroundColor: Colors.transparent, // Nền trong suốt để đẹp hơn
+      builder: (context) => Container(
+        margin: const EdgeInsets.all(16),
+        padding: const EdgeInsets.symmetric(vertical: 8),
+        decoration: BoxDecoration(
+          color: AppColors.pureWhite,
+          borderRadius: BorderRadius.circular(30),
+        ),
+        child: Row(
+          mainAxisAlignment: MainAxisAlignment.spaceEvenly,
+          children: ReactionType.values.map((reaction) {
+            return InkWell(
+              borderRadius: BorderRadius.circular(50),
+              onTap: () {
+                Navigator.pop(context); // Đóng bảng chọn
+                onReact(reaction); // Gọi callback
+              },
+              child: Padding(
+                padding: const EdgeInsets.all(8.0),
+                child: Text(
+                  reaction.emoji,
+                  style: const TextStyle(fontSize: 32),
+                ),
+              ),
+            );
+          }).toList(),
+        ),
       ),
     );
   }
@@ -153,6 +227,7 @@ class PostCard extends StatelessWidget {
   }
 }
 
+// Widget phụ trợ
 class _Action extends StatelessWidget {
   const _Action({required this.icon, required this.count});
 
@@ -172,6 +247,44 @@ class _Action extends StatelessWidget {
           ),
         ],
       ],
+    );
+  }
+}
+
+class _ReactionStack extends StatelessWidget {
+  const _ReactionStack({required this.types});
+
+  final List<ReactionType> types;
+
+  @override
+  Widget build(BuildContext context) {
+    const size = 22.0;
+    const overlap = 14.0;
+    return SizedBox(
+      width: size + (types.length - 1) * overlap,
+      height: size,
+      child: Stack(
+        children: [
+          for (var i = 0; i < types.length; i++)
+            Positioned(
+              left: i * overlap,
+              child: Container(
+                width: size,
+                height: size,
+                alignment: Alignment.center,
+                decoration: BoxDecoration(
+                  color: AppColors.pureWhite,
+                  shape: BoxShape.circle,
+                  border: Border.all(color: AppColors.pureWhite, width: 1.5),
+                ),
+                child: Text(
+                  types[i].emoji,
+                  style: const TextStyle(fontSize: 14),
+                ),
+              ),
+            ),
+        ],
+      ),
     );
   }
 }

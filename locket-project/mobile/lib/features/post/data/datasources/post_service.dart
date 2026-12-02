@@ -12,6 +12,7 @@ import '../../../../core/errors/post_exception.dart';
 import '../../domain/entities/post_model.dart';
 import '../../domain/entities/post_page.dart';
 import 'cloudinary_upload_service.dart';
+import '../../domain/entities/comment_model.dart';
 
 class PostService {
   PostService({
@@ -35,13 +36,10 @@ class PostService {
   CollectionReference<Map<String, dynamic>> get _posts =>
       _firestore.collection('posts');
 
-  // ------------------------------------------------------------------
-  // ĐỌC
-  // ------------------------------------------------------------------
-
   Future<PostPage> fetchFeed({DocumentSnapshot? startAfter, int limit = 10}) {
     return _guard(() async {
       final myUid = _auth.currentUser?.uid;
+      if (myUid == null) throw PostException('Chưa đăng nhập');
 
       final query = _posts
           .where('isDeleted', isEqualTo: false)
@@ -49,9 +47,9 @@ class PostService {
           .orderBy('createdAt', descending: true);
 
       final page = await _runQuery(query, startAfter, limit);
-
+      final feedPosts = page.posts.where((p) => p.userId != myUid).toList();
       return PostPage(
-        posts: page.posts.where((p) => p.userId != myUid).toList(),
+        posts: await _withMyReactions(feedPosts),
         lastDoc: page.lastDoc,
         hasMore: page.hasMore,
       );
@@ -77,7 +75,12 @@ class PostService {
       }
 
       query = query.orderBy('createdAt', descending: true);
-      return _runQuery(query, startAfter, limit);
+      final page = await _runQuery(query, startAfter, limit);
+      return PostPage(
+        posts: await _withMyReactions(page.posts),
+        lastDoc: page.lastDoc,
+        hasMore: page.hasMore,
+      );
     });
   }
 
@@ -91,8 +94,32 @@ class PostService {
       if (post.isDeleted) {
         throw PostException('Bài đăng không tồn tại hoặc đã bị xóa');
       }
-      return post;
+      return (await _withMyReactions([post])).first;
     });
+  }
+
+  Future<List<PostModel>> _withMyReactions(List<PostModel> posts) async {
+    final uid = _auth.currentUser?.uid;
+    if (uid == null) return posts;
+
+    return Future.wait(
+      posts.map((post) async {
+        try {
+          final doc = await _posts
+              .doc(post.id)
+              .collection('reactions')
+              .doc(uid)
+              .get();
+          if (doc.exists) {
+            final type = ReactionType.fromName(doc.data()?['type'] as String?);
+            if (type != null) return post.copyWith(myReaction: type);
+          }
+        } catch (e) {
+          debugPrint('Lỗi lấy reaction bài ${post.id}: $e');
+        }
+        return post;
+      }),
+    );
   }
 
   Future<PostPage> _runQuery(
@@ -111,11 +138,6 @@ class PostService {
     );
   }
 
-  // ------------------------------------------------------------------
-  // GHI
-  // ------------------------------------------------------------------
-
-  /// Upload ảnh lên Cloudinary rồi ghi Firestore. Trả về id bài đăng.
   Future<String> createPost({
     required File image,
     required String caption,
@@ -144,11 +166,9 @@ class PostService {
       try {
         await ref.set(data);
       } on FirebaseException {
-        // Thử lại một lần cho lỗi mạng chập chờn
         try {
           await ref.set(data);
         } catch (e) {
-          // Ảnh đã lên Cloudinary nhưng không ghi được Firestore: chỉ log
           debugPrint('[PostService] orphan image ${uploaded.publicId}: $e');
           rethrow;
         }
@@ -167,7 +187,6 @@ class PostService {
     });
   }
 
-  /// Xóa vẫn qua backend vì cần api_secret để xóa ảnh trên Cloudinary.
   Future<void> deletePost(String postId) {
     return _guard(() async {
       final token = await _idToken();
@@ -180,10 +199,6 @@ class PostService {
       _decode(response);
     });
   }
-
-  // ------------------------------------------------------------------
-  // Tiện ích
-  // ------------------------------------------------------------------
 
   String _requireUid() {
     final uid = _auth.currentUser?.uid;
@@ -201,7 +216,6 @@ class PostService {
     return c;
   }
 
-  /// Thêm f_auto,q_auto để Cloudinary tự chọn định dạng/chất lượng nhẹ nhất.
   String _optimizedUrl(String secureUrl) =>
       secureUrl.replaceFirst('/upload/', '/upload/f_auto,q_auto/');
 
@@ -250,5 +264,83 @@ class PostService {
       debugPrint('[PostService] $e');
       throw PostException('Đã có lỗi xảy ra, vui lòng thử lại');
     }
+  }
+
+  Future<void> toggleReaction(String postId, ReactionType? newReaction) {
+    return _guard(() async {
+      final uid = _requireUid();
+      final postRef = _posts.doc(postId);
+      final reactionRef = postRef.collection('reactions').doc(uid);
+
+      await _firestore.runTransaction((tx) async {
+        final postSnap = await tx.get(postRef);
+        final reactionSnap = await tx.get(reactionRef);
+
+        if (!postSnap.exists || postSnap.data()?['isDeleted'] == true) return;
+
+        final current = reactionSnap.exists
+            ? (reactionSnap.data()?['type'] as String?)
+            : null;
+
+        if (newReaction == null) {
+          if (current == null) return;
+          tx.delete(reactionRef);
+          tx.update(postRef, {
+            'reactionCount': FieldValue.increment(-1),
+            'reactionCounts.$current': FieldValue.increment(-1),
+          });
+        } else if (newReaction.name == current) {
+          return;
+        } else if (current != null) {
+          tx.update(reactionRef, {
+            'type': newReaction.name,
+            'createdAt': FieldValue.serverTimestamp(),
+          });
+          tx.update(postRef, {
+            'reactionCounts.$current': FieldValue.increment(-1),
+            'reactionCounts.${newReaction.name}': FieldValue.increment(1),
+          });
+        } else {
+          tx.set(reactionRef, {
+            'type': newReaction.name,
+            'createdAt': FieldValue.serverTimestamp(),
+          });
+          tx.update(postRef, {
+            'reactionCount': FieldValue.increment(1),
+            'reactionCounts.${newReaction.name}': FieldValue.increment(1),
+          });
+        }
+      });
+    });
+  }
+
+  Stream<List<CommentModel>> streamComments(String postId) {
+    return _posts
+        .doc(postId)
+        .collection('comments')
+        .orderBy('createdAt', descending: true)
+        .snapshots()
+        .map((snapshot) => snapshot.docs.map(CommentModel.fromDoc).toList());
+  }
+
+  Future<void> addComment(String postId, String content) {
+    return _guard(() async {
+      final uid = _requireUid();
+      final cleanContent = content.trim();
+      if (cleanContent.isEmpty)
+        throw PostException('Bình luận không được để trống');
+
+      final postRef = _posts.doc(postId);
+
+      await _firestore.runTransaction((transaction) async {
+        final commentRef = postRef.collection('comments').doc();
+        transaction.set(commentRef, {
+          'userId': uid,
+          'content': cleanContent,
+          'createdAt': FieldValue.serverTimestamp(),
+        });
+        transaction.update(postRef, {'commentCount': FieldValue.increment(1)});
+      });
+    });
   }
 }

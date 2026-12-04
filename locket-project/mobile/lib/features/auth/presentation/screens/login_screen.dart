@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:firebase_auth/firebase_auth.dart';
 
 import '../../domain/repositories/auth_repository.dart';
 import '../viewmodels/auth_viewmodel.dart';
@@ -45,8 +46,11 @@ class _LoginViewState extends State<LoginView> {
       _toast('Vui lòng nhập email và mật khẩu');
       return;
     }
-
     final success = await viewModel.login(email: email, password: password);
+    if (success) {
+      final token = await FirebaseAuth.instance.currentUser?.getIdToken(true);
+      debugPrint('ID_TOKEN: $token');
+    }
     if (!mounted) return;
 
     if (!success) {

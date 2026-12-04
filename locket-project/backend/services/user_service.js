@@ -1,7 +1,7 @@
 const { FieldValue } = require('firebase-admin/firestore');
 const { auth, db } = require('../config/fire_base');
 const { AppError } = require('../utils/app_error');
-
+const { normalizeText } = require('../utils/text_normalizer');
 const cloudinary = require('../config/cloudinary');
 
 // Trả về Firestore collection 'users'
@@ -64,9 +64,6 @@ function toDto(uid, data = {}, authUser = null) {
 
 // ---------- Hồ sơ công khai ----------
 
-// Đồng bộ users/{uid} -> public_profiles/{uid}.
-// Bỏ qua tài khoản pending (chưa kích hoạt thì chưa công khai).
-// Trả về true nếu đã ghi.
 async function syncPublicProfile(uid) {
     const doc = await usersCollection().doc(uid).get();
     if (!doc.exists) return false;
@@ -74,14 +71,21 @@ async function syncPublicProfile(uid) {
     const data = doc.data();
     if (normalizeStatus(data.status) === 'pending') return false;
 
+    const fullName = data.fullName ?? data.displayName ?? '';
+
+    // merge: true để giữ lại các trường người dùng tự đặt (vd: allowSearch)
     await publicProfilesCollection()
         .doc(uid)
-        .set({
-            uid,
-            fullName: data.fullName ?? data.displayName ?? '',
-            avatarUrl: data.avatarUrl ?? data.photoURL ?? null,
-            updatedAt: FieldValue.serverTimestamp(),
-        });
+        .set(
+            {
+                uid,
+                fullName,
+                avatarUrl: data.avatarUrl ?? data.photoURL ?? null,
+                searchName: normalizeText(fullName),
+                updatedAt: FieldValue.serverTimestamp(),
+            },
+            { merge: true }
+        );
     return true;
 }
 
@@ -167,6 +171,8 @@ async function createUser({ email, password, fullName, phone, dateOfBirth, role 
             uid: authUser.uid,
             fullName,
             avatarUrl: null,
+            searchName: normalizeText(fullName),
+            allowSearch: true,
             updatedAt: FieldValue.serverTimestamp(),
         });
         await batch.commit();

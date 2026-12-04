@@ -39,4 +39,12 @@ class ProfileService {
     }
     return result;
   }
+
+  /// Chỉ cập nhật đúng cờ allowSearch, không đụng các trường khác.
+  Future<void> setAllowSearch(String uid, bool value) {
+    return _firestore.collection('public_profiles').doc(uid).update({
+      'allowSearch': value,
+      'updatedAt': FieldValue.serverTimestamp(),
+    });
+  }
 }

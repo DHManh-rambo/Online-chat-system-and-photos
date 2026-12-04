@@ -1,8 +1,10 @@
 import 'package:flutter/material.dart';
 
 import '../../../../core/theme/app_colors.dart';
+import '../../../../di/injection_container.dart';
 import '../../../../shared/models/user_model.dart';
 import '../../../auth/domain/repositories/auth_repository.dart';
+import '../widgets/allow_search_tile.dart';
 
 class ProfileScreen extends StatelessWidget {
   final UserModel user;
@@ -61,6 +63,18 @@ class ProfileScreen extends StatelessWidget {
                 if (user.dateOfBirthText != null)
                   _row(Icons.cake_outlined, 'Ngày sinh', user.dateOfBirthText!),
               ],
+            ),
+          ),
+          const SizedBox(height: 12),
+          Card(
+            color: AppColors.pureWhite,
+            shape: RoundedRectangleBorder(
+              borderRadius: BorderRadius.circular(20),
+              side: const BorderSide(color: AppColors.lightBorder),
+            ),
+            child: AllowSearchTile(
+              uid: user.uid,
+              repository: InjectionContainer.instance.profileRepository,
             ),
           ),
           const SizedBox(height: 20),

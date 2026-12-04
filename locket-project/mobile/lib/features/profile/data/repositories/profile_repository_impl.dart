@@ -10,4 +10,8 @@ class ProfileRepositoryImpl implements ProfileRepository {
   @override
   Future<Map<String, PublicProfile>> fetchProfiles(Iterable<String> uids) =>
       _service.fetchProfiles(uids);
+
+  @override
+  Future<void> setAllowSearch(String uid, bool value) =>
+      _service.setAllowSearch(uid, value);
 }

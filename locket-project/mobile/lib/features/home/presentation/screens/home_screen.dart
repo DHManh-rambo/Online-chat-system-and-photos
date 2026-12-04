@@ -10,6 +10,7 @@ import '../../../auth/domain/repositories/auth_repository.dart';
 import '../../../camera/presentation/screens/camera_screen.dart';
 import '../../../post/domain/repositories/post_repository.dart';
 import '../../../profile/presentation/screens/profile_screen.dart';
+import '../../../friends/presentation/screens/friends_screen.dart';
 import 'home_feed_screen.dart';
 
 /// Khung chính sau đăng nhập: 5 tab + menu Liquid Glass.
@@ -62,6 +63,7 @@ class _HomeViewState extends State<HomeView> {
   int _index = 0;
   final _refresh = ValueNotifier<int>(0);
   final _profileRepository = InjectionContainer.instance.profileRepository;
+  final _searchRepository = InjectionContainer.instance.searchRepository;
 
   @override
   void dispose() {
@@ -100,9 +102,10 @@ class _HomeViewState extends State<HomeView> {
                   icon: Icons.chat_bubble_outline_rounded,
                   title: 'Chat',
                 ),
-                const PlaceholderTab(
-                  icon: Icons.people_outline_rounded,
-                  title: 'Bạn bè',
+                FriendsScreen(
+                  user: widget.user,
+                  searchRepository: _searchRepository,
+                  postRepository: widget.postRepository,
                 ),
                 ProfileScreen(user: widget.user, repository: widget.repository),
               ],

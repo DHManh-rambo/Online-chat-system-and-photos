@@ -6,10 +6,14 @@ class PublicProfile {
   final String fullName;
   final String? avatarUrl;
 
+  /// Cho phép người khác tìm thấy mình. Thiếu trường nghĩa là cho phép.
+  final bool allowSearch;
+
   const PublicProfile({
     required this.uid,
     required this.fullName,
     this.avatarUrl,
+    this.allowSearch = true,
   });
 
   String get initials {
@@ -24,6 +28,7 @@ class PublicProfile {
       uid: (map['uid'] ?? '') as String,
       fullName: (map['fullName'] ?? '') as String,
       avatarUrl: map['avatarUrl'] as String?,
+      allowSearch: (map['allowSearch'] as bool?) ?? true,
     );
   }
 
@@ -33,6 +38,7 @@ class PublicProfile {
       uid: doc.id,
       fullName: (data['fullName'] ?? '') as String,
       avatarUrl: data['avatarUrl'] as String?,
+      allowSearch: (data['allowSearch'] as bool?) ?? true,
     );
   }
 }

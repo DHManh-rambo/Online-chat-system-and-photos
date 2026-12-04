@@ -9,6 +9,7 @@ import '../../../../core/errors/auth_exception.dart';
 import '../../../../shared/enums/user_role.dart';
 import '../../../../shared/enums/user_status.dart';
 import '../../../../shared/models/user_model.dart';
+import '../../../../core/utils/text_normalizer.dart';
 
 class FirebaseAuthService {
   FirebaseAuthService({
@@ -173,6 +174,8 @@ class FirebaseAuthService {
         'uid': user.uid,
         'fullName': fullName,
         'avatarUrl': snap.data()?['avatarUrl'],
+        'searchName': normalizeText(fullName),
+        'allowSearch': true,
         'updatedAt': FieldValue.serverTimestamp(),
       });
       await batch.commit();

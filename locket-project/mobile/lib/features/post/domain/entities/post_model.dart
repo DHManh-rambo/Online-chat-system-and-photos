@@ -152,6 +152,40 @@ class PostModel {
     );
   }
 
+  /// Trả về bản sao của bài sau khi người xem đổi cảm xúc sang [newReaction]
+  /// (null = bỏ cảm xúc). Dùng để cập nhật giao diện ngay, không chờ server.
+  PostModel withReaction(ReactionType? newReaction) {
+    final oldReaction = myReaction;
+
+    // Tổng số cảm xúc: thêm mới +1, bỏ đi -1, đổi loại thì giữ nguyên
+    var newTotal = reactionCount;
+    if (oldReaction == null && newReaction != null) newTotal++;
+    if (oldReaction != null && newReaction == null) {
+      newTotal = newTotal > 0 ? newTotal - 1 : 0;
+    }
+
+    // Số lượng theo từng loại: trừ loại cũ, cộng loại mới
+    final newCounts = Map<String, int>.from(reactionCounts);
+    if (oldReaction != null) {
+      final remaining = (newCounts[oldReaction.name] ?? 0) - 1;
+      if (remaining <= 0) {
+        newCounts.remove(oldReaction.name);
+      } else {
+        newCounts[oldReaction.name] = remaining;
+      }
+    }
+    if (newReaction != null) {
+      newCounts[newReaction.name] = (newCounts[newReaction.name] ?? 0) + 1;
+    }
+
+    return copyWith(
+      myReaction: newReaction,
+      clearMyReaction: newReaction == null,
+      reactionCount: newTotal,
+      reactionCounts: newCounts,
+    );
+  }
+
   static int _toInt(dynamic value) => value is num ? value.toInt() : 0;
 
   static Map<String, int> _toIntMap(dynamic v) {

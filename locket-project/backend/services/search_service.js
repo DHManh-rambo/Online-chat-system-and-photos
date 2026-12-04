@@ -6,17 +6,20 @@
 // Điều kiện một người được xuất hiện trong kết quả:
 //   1. Không phải chính mình
 //   2. users/{uid}.status === 'active'
-//   3. public_profiles/{uid}.allowSearch không phải false (thiếu cờ = cho phép)
+//   3. Không phải admin (users.role === 'admin' HOẶC custom claim admin === true)
+//   4. Tài khoản Firebase Auth chưa bị vô hiệu hóa
+//   5. public_profiles/{uid}.allowSearch không phải false (thiếu cờ = cho phép)
 //
-// Mọi trường hợp "không thấy / bị tắt tìm / chưa active" đều trả mảng rỗng
-// giống nhau, để không ai dò được tài khoản nào tồn tại.
+// Mọi trường hợp "không thấy / bị tắt tìm / chưa active / là admin" đều trả
+// mảng rỗng giống nhau, để không ai dò được tài khoản nào tồn tại.
 
 const { auth, db } = require('../config/fire_base');
 const { AppError } = require('../utils/app_error');
 const { normalizeText } = require('../utils/text_normalizer');
 
 const MAX_RESULTS = 10;
-// Lấy dư ứng viên vì sau đó còn lọc bỏ người tắt tìm / chưa active
+// Lấy dư ứng viên vì sau đó còn lọc bỏ người tắt tìm / admin / chưa active.
+// Phải <= 100 vì auth.getUsers chỉ nhận tối đa 100 uid mỗi lần.
 const NAME_CANDIDATE_LIMIT = 30;
 // Hai lỗi Auth này nghĩa là "không có người này", không phải lỗi hệ thống
 const EMAIL_NOT_FOUND_CODES = ['auth/user-not-found', 'auth/invalid-email'];
@@ -53,19 +56,39 @@ function toSearchResult(uid, profile) {
     };
 }
 
-// Trong danh sách uid, trả về tập các uid có users.status === 'active'.
-// Hồ sơ public_profiles của tài khoản bị khóa vẫn còn, nên phải kiểm tra thêm ở đây.
-async function findActiveUids(uids) {
-    const activeUids = new Set();
-    if (uids.length === 0) return activeUids;
+// users.role có thể bị viết hoa/thường lẫn lộn ở dữ liệu cũ nên so sánh không phân biệt hoa thường
+function isAdminRole(role) {
+    return String(role ?? '').toLowerCase() === 'admin';
+}
 
-    const userDocs = await db.getAll(...uids.map((uid) => usersCollection().doc(uid)));
+// Trong danh sách uid, trả về tập uid ĐƯỢC PHÉP xuất hiện trong kết quả tìm kiếm.
+// Kiểm tra cả Firestore (users) lẫn Firebase Auth vì hồ sơ public_profiles
+// của tài khoản bị khóa hoặc của admin vẫn còn tồn tại.
+async function findSearchableUids(uids) {
+    const searchable = new Set();
+    if (uids.length === 0) return searchable;
+
+    const [userDocs, authResult] = await Promise.all([
+        db.getAll(...uids.map((uid) => usersCollection().doc(uid))),
+        auth.getUsers(uids.map((uid) => ({ uid }))),
+    ]);
+
+    const authByUid = new Map(authResult.users.map((authUser) => [authUser.uid, authUser]));
+
     userDocs.forEach((doc) => {
-        if (doc.exists && doc.data().status === 'active') {
-            activeUids.add(doc.id);
-        }
+        if (!doc.exists) return;
+
+        const data = doc.data();
+        const authUser = authByUid.get(doc.id);
+
+        if (!authUser || authUser.disabled) return; // không có trên Auth hoặc đã bị khóa
+        if (data.status !== 'active') return; // pending / locked
+        if (isAdminRole(data.role)) return; // admin theo Firestore
+        if (authUser.customClaims?.admin === true) return; // admin theo custom claim
+
+        searchable.add(doc.id);
     });
-    return activeUids;
+    return searchable;
 }
 
 // ---------- Tìm theo email (khớp chính xác) ----------
@@ -79,13 +102,13 @@ async function searchByEmail(email, myUid) {
         throw err;
     }
 
-    if (authUser.uid === myUid || authUser.disabled) return [];
+    if (authUser.uid === myUid) return [];
 
     const profileDoc = await publicProfilesCollection().doc(authUser.uid).get();
     if (!profileDoc.exists || !isSearchAllowed(profileDoc.data())) return [];
 
-    const activeUids = await findActiveUids([authUser.uid]);
-    if (!activeUids.has(authUser.uid)) return [];
+    const searchableUids = await findSearchableUids([authUser.uid]);
+    if (!searchableUids.has(authUser.uid)) return [];
 
     return [toSearchResult(authUser.uid, profileDoc.data())];
 }
@@ -111,10 +134,10 @@ async function searchByName(prefix, myUid) {
         );
     });
 
-    const activeUids = await findActiveUids(candidates.map((doc) => doc.id));
+    const searchableUids = await findSearchableUids(candidates.map((doc) => doc.id));
 
     return candidates
-        .filter((doc) => activeUids.has(doc.id))
+        .filter((doc) => searchableUids.has(doc.id))
         .slice(0, MAX_RESULTS)
         .map((doc) => toSearchResult(doc.id, doc.data()));
 }

@@ -305,43 +305,17 @@ class _HomeFeedScreenState extends State<HomeFeedScreen> {
     if (index < 0) return;
 
     final oldPost = _posts[index];
-    final old = oldPost.myReaction;
-    final newReaction = old == tapped ? null : tapped;
+    final newReaction = oldPost.myReaction == tapped ? null : tapped;
 
-    var newCount = oldPost.reactionCount;
-    if (old == null && newReaction != null) newCount++;
-    if (old != null && newReaction == null) {
-      newCount = max(0, newCount - 1);
-    }
-
-    final counts = Map<String, int>.from(oldPost.reactionCounts);
-    if (old != null) {
-      final n = (counts[old.name] ?? 0) - 1;
-      if (n <= 0) {
-        counts.remove(old.name);
-      } else {
-        counts[old.name] = n;
-      }
-    }
-    if (newReaction != null) {
-      counts[newReaction.name] = (counts[newReaction.name] ?? 0) + 1;
-    }
-
-    setState(
-      () => _posts[index] = oldPost.copyWith(
-        myReaction: newReaction,
-        clearMyReaction: newReaction == null,
-        reactionCount: newCount,
-        reactionCounts: counts,
-      ),
-    );
+    setState(() => _posts[index] = oldPost.withReaction(newReaction));
     try {
       await widget.postRepository.toggleReaction(post.id, newReaction);
     } catch (e) {
       if (!mounted) return;
       setState(() => _posts[index] = oldPost);
-      ScaffoldMessenger.of(context)
-          .showSnackBar(SnackBar(content: Text(_errorText(e))));
+      ScaffoldMessenger.of(
+        context,
+      ).showSnackBar(SnackBar(content: Text(_errorText(e))));
     }
   }
 

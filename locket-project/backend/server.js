@@ -10,6 +10,8 @@ const { notFound, errorHandler } = require('./utils/app_error.js');
 const postRoutes = require('./routes/post_routes.js');
 const uploadRoutes = require('./routes/upload_routes.js');
 const searchRoutes = require('./routes/search_routes.js');
+const friendRoutes = require('./routes/friend_routes.js');
+const blockRoutes = require('./routes/block_routes.js');
 
 const app = express();
 
@@ -39,6 +41,8 @@ app.use('/api/posts', postRoutes);
 app.use('/api/uploads', uploadRoutes);
 app.use('/api/dashboard', dashboardRoutes);
 app.use('/api/search', searchRoutes);
+app.use('/api/friends', friendRoutes);
+app.use('/api/blocks', blockRoutes);
 
 // 2. notFound và errorHandler LUÔN đặt cuối cùng
 app.use(notFound);

@@ -64,6 +64,7 @@ class _HomeViewState extends State<HomeView> {
   final _refresh = ValueNotifier<int>(0);
   final _profileRepository = InjectionContainer.instance.profileRepository;
   final _searchRepository = InjectionContainer.instance.searchRepository;
+  final _friendRepository = InjectionContainer.instance.friendRepository;
 
   @override
   void dispose() {
@@ -106,6 +107,8 @@ class _HomeViewState extends State<HomeView> {
                   user: widget.user,
                   searchRepository: _searchRepository,
                   postRepository: widget.postRepository,
+                  friendRepository: _friendRepository,
+                  profileRepository: _profileRepository,
                 ),
                 ProfileScreen(user: widget.user, repository: widget.repository),
               ],

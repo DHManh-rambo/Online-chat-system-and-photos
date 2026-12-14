@@ -10,6 +10,9 @@ import '../features/profile/domain/repositories/profile_repository.dart';
 import '../features/search/data/datasources/search_service.dart';
 import '../features/search/data/repositories/search_repository_impl.dart';
 import '../features/search/domain/repositories/search_repository.dart';
+import '../features/friends/data/datasources/friend_service.dart';
+import '../features/friends/data/repositories/friend_repository_impl.dart';
+import '../features/friends/domain/repositories/friend_repository.dart';
 
 /// Container DI đơn giản: khởi tạo một lần ở [main], cung cấp singleton
 /// cho toàn bộ app. Khi dự án lớn hơn có thể thay bằng get_it/riverpod.
@@ -22,6 +25,7 @@ class InjectionContainer {
   late final PostRepository postRepository;
   late final ProfileRepository profileRepository;
   late final SearchRepository searchRepository;
+  late final FriendRepository friendRepository;
 
   Future<void> init() async {
     // Datasources
@@ -29,11 +33,13 @@ class InjectionContainer {
     final postService = PostService();
     final profileService = ProfileService();
     final searchService = SearchService();
+    final friendService = FriendService();
 
     // Repositories (domain interface ← data impl)
     authRepository = AuthRepositoryImpl(authService);
     postRepository = PostRepositoryImpl(postService);
     profileRepository = ProfileRepositoryImpl(profileService);
     searchRepository = SearchRepositoryImpl(searchService);
+    friendRepository = FriendRepositoryImpl(friendService);
   }
 }

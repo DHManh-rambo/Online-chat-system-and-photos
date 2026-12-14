@@ -2,7 +2,9 @@ const { FieldValue } = require('firebase-admin/firestore');
 const { auth, db } = require('../config/fire_base');
 const { AppError } = require('../utils/app_error');
 const { normalizeText } = require('../utils/text_normalizer');
+const friendService = require('./friend_service');
 const cloudinary = require('../config/cloudinary');
+const blockService = require('./block_service');
 
 // Trả về Firestore collection 'users'
 function usersCollection() {
@@ -299,6 +301,13 @@ async function deleteUser(uid, actorUid) {
     }
 
     await usersCollection().doc(uid).delete();
+
+    // Dọn dữ liệu còn sót. Nếu bước dưới lỗi, admin bấm xóa lại được vì:
+    //   - Auth báo "user-not-found" ở trên đã được bỏ qua
+    //   - các hàm dọn đều an toàn khi chạy lặp
+    await publicProfilesCollection().doc(uid).delete();
+    await friendService.deleteAllFriendData(uid);
+    await blockService.deleteAllBlockData(uid);
 }
 
 // ---------- Mật khẩu ----------

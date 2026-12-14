@@ -4,6 +4,7 @@ import '../../../../core/theme/app_colors.dart';
 import '../../../../di/injection_container.dart';
 import '../../../../shared/models/user_model.dart';
 import '../../../auth/domain/repositories/auth_repository.dart';
+import '../../../friends/presentation/screens/blocked_users_screen.dart';
 import '../widgets/allow_search_tile.dart';
 
 class ProfileScreen extends StatelessWidget {
@@ -75,6 +76,28 @@ class ProfileScreen extends StatelessWidget {
             child: AllowSearchTile(
               uid: user.uid,
               repository: InjectionContainer.instance.profileRepository,
+            ),
+          ),
+          const SizedBox(height: 12),
+          Card(
+            color: AppColors.pureWhite,
+            shape: RoundedRectangleBorder(
+              borderRadius: BorderRadius.circular(20),
+              side: const BorderSide(color: AppColors.lightBorder),
+            ),
+            child: ListTile(
+              leading: const Icon(Icons.block_rounded, color: AppColors.softGray),
+              title: const Text('Người đã chặn'),
+              trailing: const Icon(Icons.chevron_right_rounded),
+              onTap: () => Navigator.of(context).push(
+                MaterialPageRoute(
+                  builder: (_) => BlockedUsersScreen(
+                    friendRepository: InjectionContainer.instance.friendRepository,
+                    profileRepository: InjectionContainer.instance.profileRepository,
+                    myUid: user.uid,
+                  ),
+                ),
+              ),
             ),
           ),
           const SizedBox(height: 20),

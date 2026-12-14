@@ -25,12 +25,16 @@ class PublicProfileScreen extends StatefulWidget {
   /// Bước kết bạn sẽ truyền widget vào đây.
   final Widget? action;
 
+  /// Các nút trên thanh tiêu đề (vd: menu Chặn).
+  final List<Widget>? appBarActions;
+
   const PublicProfileScreen({
     super.key,
     required this.profile,
     required this.viewer,
     required this.postRepository,
     this.action,
+    this.appBarActions,
   });
 
   @override
@@ -103,7 +107,7 @@ class _PublicProfileScreenState extends State<PublicProfileScreen> {
   Widget build(BuildContext context) {
     return Scaffold(
       backgroundColor: AppColors.pearlWhite,
-      appBar: AppBar(),
+      appBar: AppBar(actions: widget.appBarActions),
       body: RefreshIndicator(
         color: AppColors.appleBlue,
         onRefresh: _viewModel.refresh,

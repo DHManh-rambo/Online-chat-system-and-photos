@@ -9,6 +9,8 @@
 //   3. Không phải admin (users.role === 'admin' HOẶC custom claim admin === true)
 //   4. Tài khoản Firebase Auth chưa bị vô hiệu hóa
 //   5. public_profiles/{uid}.allowSearch không phải false (thiếu cờ = cho phép)
+//   6. Không có chặn ở bất kỳ chiều nào giữa người tìm và người được tìm
+//      (hiddenUids do block_service tính, truyền vào từ controller)
 //
 // Mọi trường hợp "không thấy / bị tắt tìm / chưa active / là admin" đều trả
 // mảng rỗng giống nhau, để không ai dò được tài khoản nào tồn tại.
@@ -93,7 +95,7 @@ async function findSearchableUids(uids) {
 
 // ---------- Tìm theo email (khớp chính xác) ----------
 
-async function searchByEmail(email, myUid) {
+async function searchByEmail(email, myUid, hiddenUids) {
     let authUser;
     try {
         authUser = await auth.getUserByEmail(email);
@@ -103,6 +105,7 @@ async function searchByEmail(email, myUid) {
     }
 
     if (authUser.uid === myUid) return [];
+    if (hiddenUids.has(authUser.uid)) return []; // có chặn ở một trong hai chiều
 
     const profileDoc = await publicProfilesCollection().doc(authUser.uid).get();
     if (!profileDoc.exists || !isSearchAllowed(profileDoc.data())) return [];
@@ -117,7 +120,7 @@ async function searchByEmail(email, myUid) {
 
 // `prefix` đã được chuẩn hóa (bỏ dấu, chữ thường) ở validator.
 // Firestore không có "chứa chuỗi", nên chỉ tìm được từ đầu tên: "nguy" -> "Nguyễn Văn A".
-async function searchByName(prefix, myUid) {
+async function searchByName(prefix, myUid, hiddenUids) {
     const snapshot = await publicProfilesCollection()
         .where('searchName', '>=', prefix)
         .where('searchName', '<=', prefix + '\uf8ff')
@@ -129,6 +132,7 @@ async function searchByName(prefix, myUid) {
         const profile = doc.data();
         return (
             doc.id !== myUid &&
+            !hiddenUids.has(doc.id) && // có chặn ở một trong hai chiều
             isSearchAllowed(profile) &&
             normalizeText(profile.fullName).startsWith(prefix)
         );
@@ -145,13 +149,13 @@ async function searchByName(prefix, myUid) {
 // ---------- Hàm chính ----------
 
 // searchQuery: { type: 'email' | 'name', value } lấy từ search_validator
-async function searchUsers(searchQuery, myUid) {
+async function searchUsers(searchQuery, myUid, hiddenUids) {
     await assertActiveUser(myUid);
 
     if (searchQuery.type === 'email') {
-        return searchByEmail(searchQuery.value, myUid);
+        return searchByEmail(searchQuery.value, myUid, hiddenUids);
     }
-    return searchByName(searchQuery.value, myUid);
+    return searchByName(searchQuery.value, myUid, hiddenUids);
 }
 
-module.exports = { searchUsers };
+module.exports = { searchUsers, assertActiveUser, findSearchableUids };

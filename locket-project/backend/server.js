@@ -12,6 +12,7 @@ const uploadRoutes = require('./routes/upload_routes.js');
 const searchRoutes = require('./routes/search_routes.js');
 const friendRoutes = require('./routes/friend_routes.js');
 const blockRoutes = require('./routes/block_routes.js');
+const chatRoutes = require('./routes/chat_routes.js');
 
 const app = express();
 
@@ -43,6 +44,7 @@ app.use('/api/dashboard', dashboardRoutes);
 app.use('/api/search', searchRoutes);
 app.use('/api/friends', friendRoutes);
 app.use('/api/blocks', blockRoutes);
+app.use('/api/chats', chatRoutes);
 
 // 2. notFound và errorHandler LUÔN đặt cuối cùng
 app.use(notFound);

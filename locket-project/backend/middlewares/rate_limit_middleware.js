@@ -56,5 +56,19 @@ const hiddenLimiter = rateLimit({
         next(new AppError('Bạn thao tác quá nhanh, vui lòng thử lại sau', 429, 'too_many_requests'));
     },
 });
-
-module.exports = { searchLimiter, friendLimiter, blockLimiter, hiddenLimiter };
+// Giới hạn thao tác mở chat (POST /api/chats/direct) theo từng người dùng.
+// Tách riêng để không trừ vào hạn mức của kết bạn / chặn.
+// Rộng hơn friendLimiter vì mở chat là thao tác nhẹ và hay gặp (mỗi lần bấm "Nhắn tin").
+// PHẢI đặt SAU verifyToken vì cần req.user.uid.
+// Gửi tin nhắn không đi qua đây: client ghi thẳng Firestore.
+const chatLimiter = rateLimit({
+    windowMs: 60 * 1000, // cửa sổ 1 phút
+    limit: 60, // tối đa 60 thao tác chat mỗi phút
+    keyGenerator: (req) => req.user.uid,
+    standardHeaders: 'draft-7',
+    legacyHeaders: false,
+    handler: (req, res, next) => {
+        next(new AppError('Bạn thao tác quá nhanh, vui lòng thử lại sau', 429, 'too_many_requests'));
+    },
+});
+module.exports = { searchLimiter, friendLimiter, blockLimiter, hiddenLimiter, chatLimiter };

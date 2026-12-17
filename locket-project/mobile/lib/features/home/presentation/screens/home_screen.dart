@@ -3,11 +3,11 @@ import 'package:flutter/services.dart';
 
 import '../../../../core/theme/app_colors.dart';
 import '../../../../core/widgets/liquid_glass_nav_bar.dart';
-import '../../../../core/widgets/placeholder_tab.dart';
 import '../../../../di/injection_container.dart';
 import '../../../../shared/models/user_model.dart';
 import '../../../auth/domain/repositories/auth_repository.dart';
 import '../../../camera/presentation/screens/camera_screen.dart';
+import '../../../chat/data/presentation/screens/chat_list_screen.dart';
 import '../../../post/domain/repositories/post_repository.dart';
 import '../../../profile/presentation/screens/profile_screen.dart';
 import '../../../friends/presentation/screens/friends_screen.dart';
@@ -65,6 +65,7 @@ class _HomeViewState extends State<HomeView> {
   final _profileRepository = InjectionContainer.instance.profileRepository;
   final _searchRepository = InjectionContainer.instance.searchRepository;
   final _friendRepository = InjectionContainer.instance.friendRepository;
+  final _chatRepository = InjectionContainer.instance.chatRepository;
 
   @override
   void dispose() {
@@ -99,9 +100,12 @@ class _HomeViewState extends State<HomeView> {
                   postRepository: widget.postRepository,
                   onPosted: _onPosted,
                 ),
-                const PlaceholderTab(
-                  icon: Icons.chat_bubble_outline_rounded,
-                  title: 'Chat',
+                ChatListScreen(
+                  user: widget.user,
+                  chatRepository: _chatRepository,
+                  friendRepository: _friendRepository,
+                  profileRepository: _profileRepository,
+                  searchRepository: _searchRepository,
                 ),
                 FriendsScreen(
                   user: widget.user,
@@ -109,6 +113,7 @@ class _HomeViewState extends State<HomeView> {
                   postRepository: widget.postRepository,
                   friendRepository: _friendRepository,
                   profileRepository: _profileRepository,
+                  chatRepository: _chatRepository,
                 ),
                 ProfileScreen(user: widget.user, repository: widget.repository),
               ],

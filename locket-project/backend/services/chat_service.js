@@ -10,8 +10,12 @@
 //                                  readOnly, blocked, createdAt }
 //   chats/{chatId}/members/{uid} { lastReadAt, hidden, hiddenAt, clearedAt }
 //
-// Chat direct: chatId = hai uid sắp xếp alphabet rồi nối "_" (cùng quy tắc với friendships),
-// nên cùng một cặp người luôn ra cùng một phòng, không thể tạo trùng.
+// Chat direct: chatId = hai uid sắp xếp alphabet rồi nối "_", nên cùng một cặp người
+// luôn ra cùng một phòng, không thể tạo trùng.
+//
+// KHÔNG yêu cầu là bạn bè: ai cũng nhắn được cho ai, miễn là không có chặn ở chiều nào.
+// Người nhận chỉ thấy cuộc trò chuyện trong danh sách sau khi có tin nhắn đầu tiên
+// (client ẩn chat chưa có tin), và có thể chặn bất cứ lúc nào.
 //
 // Giai đoạn này mới có chat direct. Chat nhóm sẽ thêm ở Giai đoạn 6.
 
@@ -36,15 +40,11 @@ function chatsCollection() {
     return db.collection('chats');
 }
 
-function friendshipsCollection() {
-    return db.collection('friendships');
-}
-
 function blocksCollection() {
     return db.collection('blocks');
 }
 
-// chatId của chat direct dùng cùng quy tắc với friendships
+// chatId của chat direct: hai uid sắp xếp rồi nối, cùng quy tắc với friendshipId
 const directChatId = friendshipId;
 
 // ID chặn có hướng: blockerUid_blockedUid (khớp block_service)
@@ -59,7 +59,6 @@ function unavailableError() {
 }
 
 // Người kia phải "tìm thấy được": active, không phải admin, Auth chưa bị khóa.
-// (Giống assertUserAvailable bên friend_service.)
 async function assertUserAvailable(uid) {
     const availableUids = await findSearchableUids([uid]);
     if (!availableUids.has(uid)) throw unavailableError();
@@ -72,11 +71,11 @@ function createDirectChatInTransaction(tx, { chatRef, myUid, otherUid }) {
     tx.set(chatRef, {
         type: CHAT_TYPE.DIRECT,
         memberIds,
-        adminIds: [],            // chat direct không có admin
+        adminIds: [], // chat direct không có admin
         name: null,
         photoUrl: null,
         createdBy: myUid,
-        lastMessage: null,       // client ẩn chat chưa có tin nhắn khỏi danh sách
+        lastMessage: null, // client ẩn chat chưa có tin nhắn khỏi danh sách
         lastSenderId: null,
         // Có sẵn lastMessageAt để query "danh sách chat" (orderBy lastMessageAt) thấy được chat này
         lastMessageAt: FieldValue.serverTimestamp(),
@@ -99,9 +98,8 @@ function createDirectChatInTransaction(tx, { chatRef, myUid, otherUid }) {
 // ---------- 12. Tạo hoặc lấy chat direct ----------
 
 // Trả về { chatId, created }.
-//   - Chat đã có: trả về luôn, KHÔNG kiểm tra lại bạn bè / chặn.
-//     (Hủy kết bạn vẫn nhắn được. Nếu đang bị chặn, cờ blocked trên chat sẽ khóa ô nhập.)
-//   - Chưa có: bắt buộc đang là bạn và không chặn nhau ở chiều nào mới được tạo.
+//   - Chat đã có: trả về luôn. Nếu đang bị chặn, cờ blocked trên chat sẽ khóa ô nhập.
+//   - Chưa có: chỉ cần không có chặn ở chiều nào là tạo được.
 async function openDirectChat(myUid, otherUid) {
     if (myUid === otherUid) {
         throw new AppError('Không thể nhắn tin cho chính mình', 400, 'self_chat');
@@ -115,9 +113,8 @@ async function openDirectChat(myUid, otherUid) {
 
     return db.runTransaction(async (tx) => {
         // Đọc hết một lượt rồi mới ghi (yêu cầu của Firestore transaction)
-        const [chat, friendship, blockedByMe, blockedMe] = await tx.getAll(
+        const [chat, blockedByMe, blockedMe] = await tx.getAll(
             chatRef,
-            friendshipsCollection().doc(friendshipId(myUid, otherUid)),
             blocksCollection().doc(blockId(myUid, otherUid)),
             blocksCollection().doc(blockId(otherUid, myUid))
         );
@@ -126,10 +123,6 @@ async function openDirectChat(myUid, otherUid) {
 
         // Chặn ở bất kỳ chiều nào: thông báo chung, không nói ai chặn ai
         if (blockedByMe.exists || blockedMe.exists) throw unavailableError();
-
-        if (!friendship.exists) {
-            throw new AppError('Bạn cần kết bạn trước khi nhắn tin', 403, 'not_friends');
-        }
 
         createDirectChatInTransaction(tx, { chatRef, myUid, otherUid });
         return { chatId: chatRef.id, created: true };

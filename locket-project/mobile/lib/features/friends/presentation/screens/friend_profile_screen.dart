@@ -4,6 +4,8 @@ import '../../../../core/theme/app_colors.dart';
 import '../../../../shared/models/public_profile.dart';
 import '../../../../shared/models/user_model.dart';
 import '../../../post/domain/repositories/post_repository.dart';
+import '../../../chat/domain/repositories/chat_repository.dart';
+import '../../../chat/data/presentation/widgets/open_chat_button.dart';
 import '../../../profile/presentation/screens/public_profile_screen.dart';
 import '../../domain/repositories/friend_repository.dart';
 import '../viewmodels/profile_availability_viewmodel.dart';
@@ -23,6 +25,7 @@ class FriendProfileScreen extends StatefulWidget {
 
   final PostRepository postRepository;
   final FriendRepository friendRepository;
+  final ChatRepository chatRepository;
 
   const FriendProfileScreen({
     super.key,
@@ -30,6 +33,7 @@ class FriendProfileScreen extends StatefulWidget {
     required this.viewer,
     required this.postRepository,
     required this.friendRepository,
+    required this.chatRepository,
   });
 
   @override
@@ -38,6 +42,9 @@ class FriendProfileScreen extends StatefulWidget {
 
 class _FriendProfileScreenState extends State<FriendProfileScreen> {
   late final bool _isMine = widget.profile.uid == widget.viewer.uid;
+  // Dùng để ẩn nút Nhắn tin khi mình đã chặn người này
+  late final Stream<bool> _isBlockedByMe = widget.friendRepository
+      .watchIsBlockedByMe(widget.viewer.uid, widget.profile.uid);
 
   late final ProfileAvailabilityViewModel _viewModel =
       ProfileAvailabilityViewModel(
@@ -92,13 +99,7 @@ class _FriendProfileScreenState extends State<FriendProfileScreen> {
       viewer: widget.viewer,
       postRepository: widget.postRepository,
       // Trang của chính mình thì không có nút kết bạn và không có menu chặn
-      action: _isMine
-          ? null
-          : FriendActionButton(
-              repository: widget.friendRepository,
-              myUid: widget.viewer.uid,
-              otherUid: widget.profile.uid,
-            ),
+      action: _isMine ? null : _buildActions(),
       appBarActions: _isMine
           ? null
           : [
@@ -108,6 +109,37 @@ class _FriendProfileScreenState extends State<FriendProfileScreen> {
                 profile: widget.profile,
               ),
             ],
+    );
+  }
+
+  /// Nút Kết bạn / Bỏ chặn và nút Nhắn tin xếp dọc.
+  Widget _buildActions() {
+    return Column(
+      mainAxisSize: MainAxisSize.min,
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        FriendActionButton(
+          repository: widget.friendRepository,
+          myUid: widget.viewer.uid,
+          otherUid: widget.profile.uid,
+        ),
+        StreamBuilder<bool>(
+          stream: _isBlockedByMe,
+          builder: (context, snapshot) {
+            // Đã chặn thì không hiện nút Nhắn tin (nút Bỏ chặn đã nằm ở trên)
+            if (snapshot.data ?? false) return const SizedBox.shrink();
+
+            return Padding(
+              padding: const EdgeInsets.only(top: 10),
+              child: OpenChatButton(
+                chatRepository: widget.chatRepository,
+                myUid: widget.viewer.uid,
+                profile: widget.profile,
+              ),
+            );
+          },
+        ),
+      ],
     );
   }
 }

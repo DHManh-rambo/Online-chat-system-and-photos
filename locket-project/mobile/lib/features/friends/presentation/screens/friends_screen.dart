@@ -5,6 +5,7 @@ import '../../../../core/theme/app_colors.dart';
 import '../../../../shared/models/public_profile.dart';
 import '../../../../shared/models/user_model.dart';
 import '../../../post/domain/repositories/post_repository.dart';
+import '../../../chat/domain/repositories/chat_repository.dart';
 import '../../../profile/domain/repositories/profile_repository.dart';
 import '../../../search/domain/repositories/search_repository.dart';
 import '../../../search/presentation/screens/search_screen.dart';
@@ -22,6 +23,7 @@ class FriendsScreen extends StatefulWidget {
   final PostRepository postRepository;
   final FriendRepository friendRepository;
   final ProfileRepository profileRepository;
+  final ChatRepository chatRepository;
 
   const FriendsScreen({
     super.key,
@@ -30,6 +32,7 @@ class FriendsScreen extends StatefulWidget {
     required this.postRepository,
     required this.friendRepository,
     required this.profileRepository,
+    required this.chatRepository,
   });
 
   @override
@@ -75,6 +78,7 @@ class _FriendsScreenState extends State<FriendsScreen> {
           viewer: widget.user,
           postRepository: widget.postRepository,
           friendRepository: widget.friendRepository,
+          chatRepository: widget.chatRepository,
         ),
       ),
     );
